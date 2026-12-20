@@ -1165,6 +1165,7 @@ function prodrop_trialRoutineEnd(snapshot) {
     }))
 });
 
+prodropRecording._status = PsychoJS.Status.PAUSED;
 await prodropRecording.stop();
 
 console.log("AFTER STOP:", {
