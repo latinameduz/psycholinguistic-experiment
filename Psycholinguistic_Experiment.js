@@ -1155,7 +1155,24 @@ function prodrop_trialRoutineEnd(snapshot) {
     }
     psychoJS.experiment.addData('prodrop_trial.stopped', globalClock.getTime());
     // stop the microphone (make the audio data ready for upload)
-    await prodropRecording.stop();
+    console.log("BEFORE STOP:", {
+    status: prodropRecording._status,
+    recorderState: prodropRecording._recorder?.state,
+    bufferChunks: prodropRecording._audioBuffer?.length,
+    tracks: prodropRecording._recorder?.stream?.getAudioTracks().map(t => ({
+        enabled: t.enabled,
+        readyState: t.readyState
+    }))
+});
+
+await prodropRecording.stop();
+
+console.log("AFTER STOP:", {
+    recorderState: prodropRecording._recorder?.state,
+    bufferChunks: prodropRecording._audioBuffer?.length,
+    chunkSizes: prodropRecording._audioBuffer?.map(b => b.size)
+});
+
     // construct a filename for this recording
     thisFilename = 'recording_prodropRecording_' + currentLoop.name + '_' + currentLoop.thisN
     // get the recording
