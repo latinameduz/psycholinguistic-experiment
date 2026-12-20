@@ -84,6 +84,9 @@ flowScheduler.add(readaloud_trialsLoopScheduler);
 flowScheduler.add(readaloud_trialsLoopEnd);
 
 
+flowScheduler.add(thank_youRoutineBegin());
+flowScheduler.add(thank_youRoutineEachFrame());
+flowScheduler.add(thank_youRoutineEnd());
 flowScheduler.add(quitPsychoJS, 'Thank you for your patience.', true);
 
 // quit if user presses Cancel in dialog box:
@@ -177,6 +180,7 @@ var cs_order_setupClock;
 var group;
 var order_map;
 var csOrder;
+var audioUploads;
 var cs_trialClock;
 var csQuestion;
 var csRecording;
@@ -188,6 +192,9 @@ var readaloud_trialClock;
 var readaloudText;
 var readaloudRecording;
 var readaloudKey;
+var thank_youClock;
+var thankyouText;
+var thankyouKey;
 var globalClock;
 var routineTimer;
 async function experimentInit() {
@@ -298,6 +305,7 @@ async function experimentInit() {
   group = Number.parseInt(expInfo["condition_group"]);
   order_map = {[1]: [0, 1, 2], [2]: [0, 2, 1], [3]: [1, 0, 2], [4]: [1, 2, 0], [5]: [2, 0, 1], [6]: [2, 1, 0]};
   csOrder = order_map[group];
+  audioUploads = [];
   
   // Initialize components for Routine "cs_trial"
   cs_trialClock = new util.Clock();
@@ -358,6 +366,28 @@ async function experimentInit() {
     policyWhenFull : 'ignore',
   });
   readaloudKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
+  
+  // Initialize components for Routine "thank_you"
+  thank_youClock = new util.Clock();
+  thankyouText = new visual.TextStim({
+    win: psychoJS.window,
+    name: 'thankyouText',
+    text: `Experiment Completed!
+
+Thank you for your time and participation.
+
+Your responses have been submitted.
+
+You may now close the experiment.`,
+    font: 'Arial',
+    units: undefined, 
+    pos: [0, 0], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
+    languageStyle: 'LTR',
+    color: new util.Color('white'),  opacity: undefined,
+    depth: 0.0 
+  });
+  
+  thankyouKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
   // Create some handy timers
   globalClock = new util.Clock();  // to track the time since experiment started
@@ -638,7 +668,6 @@ function mic_testRoutineEnd(snapshot) {
     });
     psychoJS.experiment.addData('mic_test_recording.clip', thisFilename);
     // start the asynchronous upload to the server
-    mic_test_recording.lastClip.upload();
     if (routineForceEnded) {
         routineTimer.reset();} else if (mic_testMaxDurationReached) {
         mic_testClock.add(mic_testMaxDuration);
@@ -1136,7 +1165,10 @@ function prodrop_trialRoutineEnd(snapshot) {
     });
     psychoJS.experiment.addData('prodropRecording.clip', thisFilename);
     // start the asynchronous upload to the server
-    prodropRecording.lastClip.upload();
+    audioUploads.push({
+        filename: `Prodrop_${Date.now()}.webm`,
+        blob: prodropRecording.lastClip.data
+    });
     if (routineForceEnded) {
         routineTimer.reset();} else if (prodrop_trialMaxDurationReached) {
         prodrop_trialClock.add(prodrop_trialMaxDuration);
@@ -1520,8 +1552,11 @@ function cs_trialRoutineEnd(snapshot) {
     });
     psychoJS.experiment.addData('csRecording.clip', thisFilename);
     // start the asynchronous upload to the server
-    csRecording.lastClip.upload();
     csAnswerKey.stop();
+    audioUploads.push({
+        filename: `CS_${psychoJS.experiment._trialsData.length}_${Date.now()}.webm`,
+        blob: csRecording.lastClip.data
+    });
     // the Routine "cs_trial" was not non-slip safe, so reset the non-slip timer
     routineTimer.reset();
     
@@ -1816,9 +1851,247 @@ function readaloud_trialRoutineEnd(snapshot) {
     });
     psychoJS.experiment.addData('readaloudRecording.clip', thisFilename);
     // start the asynchronous upload to the server
-    readaloudRecording.lastClip.upload();
     readaloudKey.stop();
+    audioUploads.push({
+        filename: `ReadAloud_${Date.now()}.webm`,
+        blob: readaloudRecording.lastClip.data
+    });
     // the Routine "readaloud_trial" was not non-slip safe, so reset the non-slip timer
+    routineTimer.reset();
+    
+    // Routines running outside a loop should always advance the datafile row
+    if (currentLoop === psychoJS.experiment) {
+      psychoJS.experiment.nextEntry(snapshot);
+    }
+    return Scheduler.Event.NEXT;
+  }
+}
+
+
+var thank_youMaxDurationReached;
+var _thankyouKey_allKeys;
+var uploadFinished;
+var uploadError;
+var uploadPromise;
+var thank_youMaxDuration;
+var thank_youComponents;
+function thank_youRoutineBegin(snapshot) {
+  return async function () {
+    TrialHandler.fromSnapshot(snapshot); // ensure that .thisN vals are up to date
+    
+    //--- Prepare to start Routine 'thank_you' ---
+    t = 0;
+    frameN = -1;
+    continueRoutine = true; // until we're told otherwise
+    // keep track of whether this Routine was forcibly ended
+    routineForceEnded = false;
+    thank_youClock.reset();
+    routineTimer.reset();
+    thank_youMaxDurationReached = false;
+    // update component parameters for each repeat
+    thankyouKey.keys = undefined;
+    thankyouKey.rt = undefined;
+    _thankyouKey_allKeys = [];
+    
+    function makeUploadID() {
+        return Math.random().toString(36).substring(2, 12) + Date.now();
+    }
+    
+    function blobToBase64(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(",")[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    }
+    
+    async function sendToDataPipe(endpoint, filename, data) {
+        const response = await fetch(
+            `https://pipe.jspsych.org/api/${endpoint}/`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "*/*"
+                },
+                body: JSON.stringify({
+                    experimentID: "yLKTGFk7c5nU",
+                    filename: filename,
+                    data: data
+                })
+            }
+        );
+    
+        if (!response.ok) {
+            throw new Error(`Upload failed (${response.status}): ${await response.text()}`);
+        }
+    }
+    
+    uploadFinished = false;
+    uploadError = null;
+    let uploadAttempts = 0;
+    
+    
+    uploadPromise = (async () => {
+        const uploadID = makeUploadID();
+        const maxAttempts = 3;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                // Upload all audio recordings
+                for (let i = 0; i < audioUploads.length; i++) {
+                    const recording = audioUploads[i];
+                    const base64 = await blobToBase64(recording.blob);
+
+                    await sendToDataPipe(
+                        "base64",
+                        `${uploadID}_${recording.filename}`,
+                        base64
+                    );
+                }
+
+                // Upload experiment trial data
+                const dataJSON = JSON.stringify(
+                    psychoJS.experiment._trialsData
+                );
+
+                await sendToDataPipe(
+                    "data",
+                    `${uploadID}_data.json`,
+                    dataJSON
+                );
+
+                uploadError = null;
+                console.log("All experiment data uploaded successfully.");
+                break;
+
+            } catch (error) {
+                uploadError = error;
+                uploadAttempts = attempt;
+                console.error(`DataPipe upload attempt ${attempt} failed:`, error);
+
+                if (attempt < maxAttempts) {
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                }
+            }
+        }
+
+        uploadFinished = true;
+    })();
+
+    
+    psychoJS.experiment.addData('thank_you.started', globalClock.getTime());
+    thank_youMaxDuration = null
+    // keep track of which components have finished
+    thank_youComponents = [];
+    thank_youComponents.push(thankyouText);
+    thank_youComponents.push(thankyouKey);
+    
+    for (const thisComponent of thank_youComponents)
+      if ('status' in thisComponent)
+        thisComponent.status = PsychoJS.Status.NOT_STARTED;
+    return Scheduler.Event.NEXT;
+  }
+}
+
+
+
+function thank_youRoutineEachFrame() {
+  return async function () {
+    //--- Loop for each frame of Routine 'thank_you' ---
+    t = thank_youClock.getTime();
+    frameN = frameN + 1;
+
+    // Update thank-you text
+    if (t >= 0.0 && thankyouText.status === PsychoJS.Status.NOT_STARTED) {
+      thankyouText.tStart = t;
+      thankyouText.frameNStart = frameN;
+      thankyouText.setAutoDraw(true);
+    }
+
+    // Start keyboard
+    if (t >= 0.0 && thankyouKey.status === PsychoJS.Status.NOT_STARTED) {
+      psychoJS.window.callOnFlip(function () { thankyouKey.clock.reset(); });
+      psychoJS.window.callOnFlip(function () { thankyouKey.start(); });
+      psychoJS.window.callOnFlip(function () { thankyouKey.clearEvents(); });
+    }
+
+    // Check keyboard input
+    if (thankyouKey.status === PsychoJS.Status.STARTED) {
+      let theseKeys = thankyouKey.getKeys({
+        keyList: ['space'],
+        waitRelease: false
+      });
+
+      _thankyouKey_allKeys = _thankyouKey_allKeys.concat(theseKeys);
+
+      if (_thankyouKey_allKeys.length > 0) {
+        if (uploadFinished) {
+          thankyouKey.keys = _thankyouKey_allKeys[_thankyouKey_allKeys.length - 1].name;
+          thankyouKey.rt = _thankyouKey_allKeys[_thankyouKey_allKeys.length - 1].rt;
+          thankyouKey.duration = _thankyouKey_allKeys[_thankyouKey_allKeys.length - 1].duration;
+          continueRoutine = false;
+        } else if (uploadError) {
+          console.error("Upload failed. Participant cannot safely finish.");
+        }
+      }
+    }
+
+    // Check for quit
+    if (psychoJS.experiment.experimentEnded ||
+        psychoJS.eventManager.getKeys({ keyList: ['escape'] }).length > 0) {
+      return quitPsychoJS('The [Escape] key was pressed. Goodbye!', false);
+    }
+
+    // Check whether routine should terminate
+    if (!continueRoutine) {
+      routineForceEnded = true;
+      return Scheduler.Event.NEXT;
+    }
+
+    continueRoutine = false;
+
+    for (const thisComponent of thank_youComponents) {
+      if ('status' in thisComponent &&
+          thisComponent.status !== PsychoJS.Status.FINISHED) {
+        continueRoutine = true;
+        break;
+      }
+    }
+
+    if (continueRoutine) {
+      return Scheduler.Event.FLIP_REPEAT;
+    } else {
+      return Scheduler.Event.NEXT;
+    }
+  };
+}
+
+
+
+function thank_youRoutineEnd(snapshot) {
+  return async function () {
+    //--- Ending Routine 'thank_you' ---
+    for (const thisComponent of thank_youComponents) {
+      if (typeof thisComponent.setAutoDraw === 'function') {
+        thisComponent.setAutoDraw(false);
+      }
+    }
+    psychoJS.experiment.addData('thank_you.stopped', globalClock.getTime());
+    // update the trial handler
+    if (currentLoop instanceof MultiStairHandler) {
+      currentLoop.addResponse(thankyouKey.corr, level);
+    }
+    psychoJS.experiment.addData('thankyouKey.keys', thankyouKey.keys);
+    if (typeof thankyouKey.keys !== 'undefined') {  // we had a response
+        psychoJS.experiment.addData('thankyouKey.rt', thankyouKey.rt);
+        psychoJS.experiment.addData('thankyouKey.duration', thankyouKey.duration);
+        routineTimer.reset();
+        }
+    
+    thankyouKey.stop();
+    // the Routine "thank_you" was not non-slip safe, so reset the non-slip timer
     routineTimer.reset();
     
     // Routines running outside a loop should always advance the datafile row
