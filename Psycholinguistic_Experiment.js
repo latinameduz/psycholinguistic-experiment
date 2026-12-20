@@ -1942,7 +1942,14 @@ function thank_youRoutineBegin(snapshot) {
                 // Upload all audio recordings
                 for (let i = 0; i < audioUploads.length; i++) {
                     const recording = audioUploads[i];
+
+                    console.log("Recording:", recording.filename);
+                    console.log("Blob size:", recording.blob?.size);
+                    console.log("Blob type:", recording.blob?.type);
+
                     const base64 = await blobToBase64(recording.blob);
+
+                    console.log("Base64 length:", base64?.length);
 
                     await sendToDataPipe(
                         "base64",
