@@ -1,64 +1,64 @@
-\# Psycholinguistic Experiment — User Instructions
+# Psycholinguistic Experiment — User Instructions
 
 
 
-\## Requirements
+## Requirements
 
-\- Windows 10/11
+- Windows 10/11
 
-\- PsychoPy Standalone installed
+- PsychoPy Standalone installed
 
-\- Microphone connected and working
-
-
-
-\## Installation
-
-1\. Extract the entire Experiment folder.
-
-2\. Do not move or rename individual files or folders.
-
-3\. Open PsychoPy Builder.
-
-4\. Open `Psycholinguistic\_Experiment.psyexp`.
+- Microphone connected and working
 
 
 
-\## Running the experiment
+## Installation
 
-1\. Connect the microphone.
+1. Extract the entire Experiment folder.
 
-2\. Select the correct microphone in Windows settings.
+2. Do not move or rename individual files or folders.
 
-3\. Click Run in PsychoPy Builder.
+3. Open PsychoPy Builder.
 
-4\. Enter the participant information when prompted.
-
-5\. For `condition\_group`, enter a number from 1 to 6.
-
-6\. Follow the on-screen instructions.
+4. Open `Psycholinguistic\_Experiment.psyexp`.
 
 
 
-\## Experiment tasks
+## Running the experiment
 
-1\. Pro-drop Picture Speaking
+1. Connect the microphone.
 
-2\. Code-Switching Speaking
+2. Select the correct microphone in Windows settings.
 
-3\. Read-Aloud
+3. Click Run in PsychoPy Builder.
+
+4. Enter the participant information when prompted.
+
+5. For `condition\_group`, enter a number from 1 to 6.
+
+6. Follow the on-screen instructions.
 
 
 
-\## Important
+## Experiment tasks
 
-\- Keep the entire project folder together.
+1. Pro-drop Picture Speaking
 
-\- Do not modify the Excel condition files or stimulus images.
+2. Code-Switching Speaking
 
-\- Check that audio recordings are saved after each session.
+3. Read-Aloud
 
-\- Use a new participant ID for each participant.
+
+
+## Important
+
+- Keep the entire project folder together.
+
+- Do not modify the Excel condition files or stimulus images.
+
+- Check that audio recordings are saved after each session.
+
+- Use a new participant ID for each participant.
 
 
 
