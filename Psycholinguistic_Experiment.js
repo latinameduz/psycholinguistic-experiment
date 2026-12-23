@@ -166,6 +166,7 @@ var welcomeKey;
 var mic_testClock;
 var micTestText;
 var mic_test_recording;
+var micTestTimer;
 var prodrop_instructionsClock;
 var prodropInstructionText;
 var prodropInstructionKey;
@@ -173,6 +174,7 @@ var prodrop_trialClock;
 var prodropImage;
 var prodropQuestion;
 var prodropRecording;
+var prodropTimer;
 var cs_instructionsClock;
 var csInstructionText;
 var csInstructionKey;
@@ -185,6 +187,7 @@ var cs_trialClock;
 var csQuestion;
 var csRecording;
 var csAnswerKey;
+var csTimer;
 var readaloud_instructionsClock;
 var readaloudInstructionText;
 var readaloudInstructionKey;
@@ -192,11 +195,20 @@ var readaloud_trialClock;
 var readaloudText;
 var readaloudRecording;
 var readaloudKey;
+var readaloudTimer;
 var thank_youClock;
 var thankyouText;
 var thankyouKey;
 var globalClock;
 var routineTimer;
+
+function formatTimer(seconds, roundUp = false) {
+  const safeSeconds = Math.max(0, roundUp ? Math.ceil(seconds) : Math.floor(seconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainingSeconds = safeSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+}
+
 async function experimentInit() {
   // Initialize components for Routine "welcome"
   welcomeClock = new util.Clock();
@@ -233,6 +245,16 @@ async function experimentInit() {
     name:'mic_test_recording',
     loopback : true,
     policyWhenFull : 'ignore',
+  });
+  micTestTimer = new visual.TextStim({
+    win: psychoJS.window,
+    name: 'micTestTimer',
+    text: '00:10',
+    font: 'Arial',
+    pos: [0.78, 0.45],
+    height: 0.04,
+    color: new util.Color('white'),
+    depth: -10
   });
   // Initialize components for Routine "prodrop_instructions"
   prodrop_instructionsClock = new util.Clock();
@@ -283,6 +305,16 @@ async function experimentInit() {
     loopback : true,
     policyWhenFull : 'ignore',
   });
+  prodropTimer = new visual.TextStim({
+    win: psychoJS.window,
+    name: 'prodropTimer',
+    text: '02:00',
+    font: 'Arial',
+    pos: [0.78, 0.45],
+    height: 0.04,
+    color: new util.Color('white'),
+    depth: -10
+  });
   // Initialize components for Routine "cs_instructions"
   cs_instructionsClock = new util.Clock();
   csInstructionText = new visual.TextStim({
@@ -328,6 +360,16 @@ async function experimentInit() {
     policyWhenFull : 'ignore',
   });
   csAnswerKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
+  csTimer = new visual.TextStim({
+    win: psychoJS.window,
+    name: 'csTimer',
+    text: '00:00',
+    font: 'Arial',
+    pos: [0.78, 0.45],
+    height: 0.04,
+    color: new util.Color('white'),
+    depth: -10
+  });
   
   // Initialize components for Routine "readaloud_instructions"
   readaloud_instructionsClock = new util.Clock();
@@ -366,6 +408,16 @@ async function experimentInit() {
     policyWhenFull : 'ignore',
   });
   readaloudKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
+  readaloudTimer = new visual.TextStim({
+    win: psychoJS.window,
+    name: 'readaloudTimer',
+    text: '00:00',
+    font: 'Arial',
+    pos: [0.78, 0.45],
+    height: 0.04,
+    color: new util.Color('white'),
+    depth: -10
+  });
   
   // Initialize components for Routine "thank_you"
   thank_youClock = new util.Clock();
@@ -552,6 +604,8 @@ function mic_testRoutineBegin(snapshot) {
     // keep track of whether this Routine was forcibly ended
     routineForceEnded = false;
     mic_testClock.reset(routineTimer.getTime());
+    micTestTimer.setText('00:10');
+    micTestTimer.setAutoDraw(true);
     routineTimer.add(10.000000);
     mic_testMaxDurationReached = false;
     // update component parameters for each repeat
@@ -577,6 +631,7 @@ function mic_testRoutineEachFrame() {
     //--- Loop for each frame of Routine 'mic_test' ---
     // get current time
     t = mic_testClock.getTime();
+    micTestTimer.setText(formatTimer(10 - t, true));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
     
@@ -657,6 +712,7 @@ function mic_testRoutineEnd(snapshot) {
       }
     }
     psychoJS.experiment.addData('mic_test.stopped', globalClock.getTime());
+    micTestTimer.setAutoDraw(false);
     // stop the microphone (make the audio data ready for upload)
     await mic_test_recording.stop();
     // construct a filename for this recording
@@ -1023,6 +1079,8 @@ function prodrop_trialRoutineBegin(snapshot) {
     // keep track of whether this Routine was forcibly ended
     routineForceEnded = false;
     prodrop_trialClock.reset(routineTimer.getTime());
+    prodropTimer.setText('02:00');
+    prodropTimer.setAutoDraw(true);
     routineTimer.add(120.000000);
     prodrop_trialMaxDurationReached = false;
     // update component parameters for each repeat
@@ -1050,6 +1108,7 @@ function prodrop_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'prodrop_trial' ---
     // get current time
     t = prodrop_trialClock.getTime();
+    prodropTimer.setText(formatTimer(120 - t, true));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
     
@@ -1154,6 +1213,7 @@ function prodrop_trialRoutineEnd(snapshot) {
       }
     }
     psychoJS.experiment.addData('prodrop_trial.stopped', globalClock.getTime());
+    prodropTimer.setAutoDraw(false);
     // stop the microphone (make the audio data ready for upload)
     console.log("BEFORE STOP:", {
     status: prodropRecording._status,
@@ -1440,6 +1500,8 @@ function cs_trialRoutineBegin(snapshot) {
     // keep track of whether this Routine was forcibly ended
     routineForceEnded = false;
     cs_trialClock.reset();
+    csTimer.setText('00:00');
+    csTimer.setAutoDraw(true);
     routineTimer.reset();
     cs_trialMaxDurationReached = false;
     // update component parameters for each repeat
@@ -1469,6 +1531,7 @@ function cs_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'cs_trial' ---
     // get current time
     t = cs_trialClock.getTime();
+    csTimer.setText(formatTimer(t));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
     
@@ -1559,6 +1622,7 @@ function cs_trialRoutineEnd(snapshot) {
       }
     }
     psychoJS.experiment.addData('cs_trial.stopped', globalClock.getTime());
+    csTimer.setAutoDraw(false);
     // stop the microphone (make the audio data ready for upload)
     await csRecording.stop();
     // construct a filename for this recording
@@ -1739,6 +1803,8 @@ function readaloud_trialRoutineBegin(snapshot) {
     // keep track of whether this Routine was forcibly ended
     routineForceEnded = false;
     readaloud_trialClock.reset();
+    readaloudTimer.setText('00:00');
+    readaloudTimer.setAutoDraw(true);
     routineTimer.reset();
     readaloud_trialMaxDurationReached = false;
     // update component parameters for each repeat
@@ -1768,6 +1834,7 @@ function readaloud_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'readaloud_trial' ---
     // get current time
     t = readaloud_trialClock.getTime();
+    readaloudTimer.setText(formatTimer(t));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
     
@@ -1858,6 +1925,7 @@ function readaloud_trialRoutineEnd(snapshot) {
       }
     }
     psychoJS.experiment.addData('readaloud_trial.stopped', globalClock.getTime());
+    readaloudTimer.setAutoDraw(false);
     // stop the microphone (make the audio data ready for upload)
     await readaloudRecording.stop();
     // construct a filename for this recording
