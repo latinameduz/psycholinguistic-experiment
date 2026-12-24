@@ -162,6 +162,7 @@ async function updateInfo() {
 
 var welcomeClock;
 var welcomeText;
+var welcomePrompt;
 var welcomeKey;
 var mic_testClock;
 var micTestText;
@@ -169,6 +170,7 @@ var mic_test_recording;
 var micTestTimer;
 var prodrop_instructionsClock;
 var prodropInstructionText;
+var prodropPrompt;
 var prodropInstructionKey;
 var prodrop_trialClock;
 var prodropImage;
@@ -177,12 +179,19 @@ var prodropRecording;
 var prodropTimer;
 var cs_instructionsClock;
 var csInstructionText;
+var csPrompt;
 var csInstructionKey;
 var cs_order_setupClock;
 var group;
 var order_map;
 var csOrder;
 var audioUploads;
+var pendingAudioUploads;
+var audioUploadErrors;
+var audioUploadCompleted;
+var uploadSessionID;
+var csRecordingIndex;
+var readaloudRecordingIndex;
 var cs_trialClock;
 var csQuestion;
 var csRecording;
@@ -190,6 +199,7 @@ var csAnswerKey;
 var csTimer;
 var readaloud_instructionsClock;
 var readaloudInstructionText;
+var readaloudPrompt;
 var readaloudInstructionKey;
 var readaloud_trialClock;
 var readaloudText;
@@ -209,20 +219,148 @@ function formatTimer(seconds, roundUp = false) {
   return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
 }
 
+// Layout values adapt to the browser's screen shape. The experiment window uses
+// height units, so wrapWidth is calculated from the current screen aspect ratio.
+function getInstructionWrapWidth() {
+  const size = psychoJS.window.size;
+  const aspectRatio = size[0] / size[1];
+  return Math.max(0.30, Math.min(1.40, aspectRatio - 0.08));
+}
+
+function getInstructionFontHeight() {
+  const size = psychoJS.window.size;
+  const aspectRatio = size[0] / size[1];
+  if (aspectRatio < 0.70) return 0.030;
+  if (aspectRatio < 1.15) return 0.036;
+  return 0.043;
+}
+
+function makeInstructionPrompt(name, text) {
+  const size = psychoJS.window.size;
+  const aspectRatio = size[0] / size[1];
+  return new visual.TextStim({
+    win: psychoJS.window,
+    name: name,
+    text: text,
+    font: 'Arial',
+    units: undefined,
+    pos: [0, -0.405],
+    height: aspectRatio < 0.70 ? 0.029 : 0.033,
+    wrapWidth: getInstructionWrapWidth(),
+    color: new util.Color('white'),
+    depth: -2.0
+  });
+}
+
+const DATAPIPE_EXPERIMENT_ID = "yLKTGFk7c5nU";
+
+function makeUploadID() {
+  return Math.random().toString(36).substring(2, 12) + Date.now();
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function sendToDataPipe(endpoint, filename, data, maxAttempts = 3) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetch(`https://pipe.jspsych.org/api/${endpoint}/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "*/*"
+        },
+        body: JSON.stringify({
+          experimentID: DATAPIPE_EXPERIMENT_ID,
+          filename: filename,
+          data: data
+        })
+      });
+
+      if (response.ok) return;
+
+      const responseText = await response.text();
+      // A retry can reach DataPipe after the first request was accepted but its
+      // response was interrupted. In that case the existing file is already saved.
+      if (responseText.includes("FILE_EXISTS")) return;
+      throw new Error(`DataPipe ${endpoint} upload failed (${response.status}): ${responseText}`);
+    } catch (error) {
+      lastError = error;
+      console.error(`DataPipe ${endpoint} attempt ${attempt} failed for ${filename}:`, error);
+      if (attempt < maxAttempts) {
+        await new Promise(resolve => setTimeout(resolve, 1200 * attempt));
+      }
+    }
+  }
+  throw lastError || new Error(`DataPipe ${endpoint} upload failed for ${filename}`);
+}
+
+function warnBeforeLeavingDuringUpload(event) {
+  if (!uploadFinished || uploadError) {
+    event.preventDefault();
+    event.returnValue = "";
+    return "";
+  }
+}
+
+function installUploadExitWarning() {
+  if (!uploadExitWarningInstalled) {
+    window.addEventListener("beforeunload", warnBeforeLeavingDuringUpload);
+    uploadExitWarningInstalled = true;
+  }
+}
+
+function queueAudioUpload(filename, blob) {
+  if (!blob || typeof blob.size !== "number" || blob.size <= 0) {
+    const error = new Error(`Recording ${filename} is empty and cannot be uploaded.`);
+    audioUploadErrors.push(error);
+    console.error(error);
+    return;
+  }
+
+  const participantID = String(expInfo["participant"]);
+  const remoteFilename = `${participantID}/${uploadSessionID}_${filename}`;
+  audioUploads.push({ filename: filename, size: blob.size });
+  installUploadExitWarning();
+
+  // Start this recording's upload now, rather than waiting until the final screen.
+  const uploadTask = (async () => {
+    const base64 = await blobToBase64(blob);
+    if (!base64) throw new Error(`Could not encode recording ${filename}.`);
+    await sendToDataPipe("base64", remoteFilename, base64);
+    audioUploadCompleted += 1;
+    console.log(`DataPipe audio uploaded: ${filename} (${audioUploadCompleted}/${audioUploads.length})`);
+  })().catch(error => {
+    audioUploadErrors.push(error);
+    console.error(`Audio upload failed for ${filename}:`, error);
+  });
+
+  pendingAudioUploads.push(uploadTask);
+}
+
 async function experimentInit() {
   // Initialize components for Routine "welcome"
   welcomeClock = new util.Clock();
   welcomeText = new visual.TextStim({
     win: psychoJS.window,
     name: 'welcomeText',
-    text: 'Welcome to the Study!\n\nThank you for participating in this research. \n\nThis study consists of three activities involving English speaking and reading.\n\nYour responses will be audio-recorded for research purposes.\n\nPlease follow the instructions provided before each activity and make sure you are in a quiet environment.\n\nPress SPACE to continue.',
+    text: 'Welcome to the Study!\n\nYou will complete three English speaking and reading activities.\n\nYour responses will be audio-recorded. Please participate in a quiet environment and follow each task’s instructions.',
     font: 'Arial',
     units: undefined, 
-    pos: [0, 0], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
   });
+  
+  welcomePrompt = makeInstructionPrompt('welcomePrompt', 'Press SPACE to continue');
   
   welcomeKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
@@ -231,10 +369,10 @@ async function experimentInit() {
   micTestText = new visual.TextStim({
     win: psychoJS.window,
     name: 'micTestText',
-    text: 'Microphone Test\n\n\nPlease speak for a few seconds to check that your microphone is working properly. ',
+    text: 'Microphone Test\n\nPlease speak for a few seconds to check that your microphone is working properly.',
     font: 'Arial',
     units: undefined, 
-    pos: [0, 0], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -261,14 +399,16 @@ async function experimentInit() {
   prodropInstructionText = new visual.TextStim({
     win: psychoJS.window,
     name: 'prodropInstructionText',
-    text: 'Task 1: Picture Description\n\nLook at the picture and describe what is happening in English. \n\nSpeak continuously and provide as much detail as possible.\n\nYou have up to two minutes. \n\nPress SPACE to begin.',
+    text: 'Task 1: Picture Description\n\nDescribe what is happening in the picture in English. Speak continuously and give as much detail as possible.\n\nTime limit: 2 minutes.',
     font: 'Arial',
     units: undefined, 
-    pos: [0, 0], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
   });
+  
+  prodropPrompt = makeInstructionPrompt('prodropPrompt', 'Press SPACE to begin');
   
   prodropInstructionKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
@@ -320,14 +460,16 @@ async function experimentInit() {
   csInstructionText = new visual.TextStim({
     win: psychoJS.window,
     name: 'csInstructionText',
-    text: 'Task 2: Speaking Questions\n\nYou will answer three questions. \n\nPlease respond naturally and express your ideas clearly.\n\nYour answers will be recorded separately.\n\nPress SPACE to begin.',
+    text: 'Task 2: Speaking Questions\n\nAnswer all three questions. Respond naturally and express your ideas clearly. Each answer will be recorded separately.',
     font: 'Arial',
     units: undefined, 
-    pos: [0, 0], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
   });
+  
+  csPrompt = makeInstructionPrompt('csPrompt', 'Press SPACE to begin');
   
   csInstructionKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
@@ -338,6 +480,16 @@ async function experimentInit() {
   order_map = {[1]: [0, 1, 2], [2]: [0, 2, 1], [3]: [1, 0, 2], [4]: [1, 2, 0], [5]: [2, 0, 1], [6]: [2, 1, 0]};
   csOrder = order_map[group];
   audioUploads = [];
+  pendingAudioUploads = [];
+  audioUploadErrors = [];
+  audioUploadCompleted = 0;
+  uploadSessionID = makeUploadID();
+  csRecordingIndex = 0;
+  readaloudRecordingIndex = 0;
+  uploadFinished = false;
+  uploadError = null;
+  uploadStage = "Collecting recordings";
+  uploadExitWarningInstalled = false;
   
   // Initialize components for Routine "cs_trial"
   cs_trialClock = new util.Clock();
@@ -376,14 +528,16 @@ async function experimentInit() {
   readaloudInstructionText = new visual.TextStim({
     win: psychoJS.window,
     name: 'readaloudInstructionText',
-    text: 'Task 3: Read-Aloud\n\nYou will see two texts, one after another. Read each text aloud, clearly and at your natural speaking pace. \n\nDo not skip or rearrange any words. \n\nYour reading will be recorded. \n\nPress SPACE to begin.',
+    text: 'Task 3: Read-Aloud\n\nRead both texts aloud, one after another, at a natural pace. Read every word in the order shown. Your reading will be recorded.',
     font: 'Arial',
     units: undefined, 
-    pos: [0, 0], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
   });
+  
+  readaloudPrompt = makeInstructionPrompt('readaloudPrompt', 'Press SPACE to begin');
   
   readaloudInstructionKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
@@ -424,16 +578,10 @@ async function experimentInit() {
   thankyouText = new visual.TextStim({
     win: psychoJS.window,
     name: 'thankyouText',
-    text: `Experiment Completed!
-
-Thank you for your time and participation.
-
-Your responses have been submitted.
-
-You may now close the experiment.`,
+    text: 'Experiment completed.\n\nUploading your responses...\n\nPlease keep this page open until the upload is complete.',
     font: 'Arial',
     units: undefined, 
-    pos: [0, 0], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -484,6 +632,7 @@ function welcomeRoutineBegin(snapshot) {
     for (const thisComponent of welcomeComponents)
       if ('status' in thisComponent)
         thisComponent.status = PsychoJS.Status.NOT_STARTED;
+    welcomePrompt.setAutoDraw(true);
     return Scheduler.Event.NEXT;
   }
 }
@@ -570,6 +719,7 @@ function welcomeRoutineEachFrame() {
 
 function welcomeRoutineEnd(snapshot) {
   return async function () {
+    welcomePrompt.setAutoDraw(false);
     //--- Ending Routine 'welcome' ---
     for (const thisComponent of welcomeComponents) {
       if (typeof thisComponent.setAutoDraw === 'function') {
@@ -770,6 +920,7 @@ function prodrop_instructionsRoutineBegin(snapshot) {
     for (const thisComponent of prodrop_instructionsComponents)
       if ('status' in thisComponent)
         thisComponent.status = PsychoJS.Status.NOT_STARTED;
+    prodropPrompt.setAutoDraw(true);
     return Scheduler.Event.NEXT;
   }
 }
@@ -856,6 +1007,7 @@ function prodrop_instructionsRoutineEachFrame() {
 
 function prodrop_instructionsRoutineEnd(snapshot) {
   return async function () {
+    prodropPrompt.setAutoDraw(false);
     //--- Ending Routine 'prodrop_instructions' ---
     for (const thisComponent of prodrop_instructionsComponents) {
       if (typeof thisComponent.setAutoDraw === 'function') {
@@ -1215,24 +1367,10 @@ function prodrop_trialRoutineEnd(snapshot) {
     psychoJS.experiment.addData('prodrop_trial.stopped', globalClock.getTime());
     prodropTimer.setAutoDraw(false);
     // stop the microphone (make the audio data ready for upload)
-    console.log("BEFORE STOP:", {
-    status: prodropRecording._status,
-    recorderState: prodropRecording._recorder?.state,
-    bufferChunks: prodropRecording._audioBuffer?.length,
-    tracks: prodropRecording._recorder?.stream?.getAudioTracks().map(t => ({
-        enabled: t.enabled,
-        readyState: t.readyState
-    }))
-});
-
-prodropRecording._status = PsychoJS.Status.PAUSED;
-await prodropRecording.stop();
-
-console.log("AFTER STOP:", {
-    recorderState: prodropRecording._recorder?.state,
-    bufferChunks: prodropRecording._audioBuffer?.length,
-    chunkSizes: prodropRecording._audioBuffer?.map(b => b.size)
-});
+    // The Builder timer pauses this recorder at 120 seconds; set its state to
+    // PAUSED before stop() so the final WebM chunk is flushed into the recording.
+    prodropRecording._status = PsychoJS.Status.PAUSED;
+    await prodropRecording.stop();
 
     // construct a filename for this recording
     thisFilename = 'recording_prodropRecording_' + currentLoop.name + '_' + currentLoop.thisN
@@ -1242,11 +1380,8 @@ console.log("AFTER STOP:", {
       flush: false
     });
     psychoJS.experiment.addData('prodropRecording.clip', thisFilename);
-    // start the asynchronous upload to the server
-    audioUploads.push({
-        filename: `Prodrop_${Date.now()}.webm`,
-        blob: prodropRecording.lastClip.data
-    });
+    // Upload this recording in the background while the participant continues.
+    queueAudioUpload(`Prodrop_${Date.now()}.webm`, prodropRecording.lastClip.data);
     if (routineForceEnded) {
         routineTimer.reset();} else if (prodrop_trialMaxDurationReached) {
         prodrop_trialClock.add(prodrop_trialMaxDuration);
@@ -1293,6 +1428,7 @@ function cs_instructionsRoutineBegin(snapshot) {
     for (const thisComponent of cs_instructionsComponents)
       if ('status' in thisComponent)
         thisComponent.status = PsychoJS.Status.NOT_STARTED;
+    csPrompt.setAutoDraw(true);
     return Scheduler.Event.NEXT;
   }
 }
@@ -1379,6 +1515,7 @@ function cs_instructionsRoutineEachFrame() {
 
 function cs_instructionsRoutineEnd(snapshot) {
   return async function () {
+    csPrompt.setAutoDraw(false);
     //--- Ending Routine 'cs_instructions' ---
     for (const thisComponent of cs_instructionsComponents) {
       if (typeof thisComponent.setAutoDraw === 'function') {
@@ -1633,12 +1770,10 @@ function cs_trialRoutineEnd(snapshot) {
       flush: false
     });
     psychoJS.experiment.addData('csRecording.clip', thisFilename);
-    // start the asynchronous upload to the server
+    // Upload this response in the background before the next question is completed.
     csAnswerKey.stop();
-    audioUploads.push({
-        filename: `CS_${psychoJS.experiment._trialsData.length}_${Date.now()}.webm`,
-        blob: csRecording.lastClip.data
-    });
+    csRecordingIndex += 1;
+    queueAudioUpload(`CS_${csRecordingIndex}_${Date.now()}.webm`, csRecording.lastClip.data);
     // the Routine "cs_trial" was not non-slip safe, so reset the non-slip timer
     routineTimer.reset();
     
@@ -1682,6 +1817,7 @@ function readaloud_instructionsRoutineBegin(snapshot) {
     for (const thisComponent of readaloud_instructionsComponents)
       if ('status' in thisComponent)
         thisComponent.status = PsychoJS.Status.NOT_STARTED;
+    readaloudPrompt.setAutoDraw(true);
     return Scheduler.Event.NEXT;
   }
 }
@@ -1768,6 +1904,7 @@ function readaloud_instructionsRoutineEachFrame() {
 
 function readaloud_instructionsRoutineEnd(snapshot) {
   return async function () {
+    readaloudPrompt.setAutoDraw(false);
     //--- Ending Routine 'readaloud_instructions' ---
     for (const thisComponent of readaloud_instructionsComponents) {
       if (typeof thisComponent.setAutoDraw === 'function') {
@@ -1936,12 +2073,10 @@ function readaloud_trialRoutineEnd(snapshot) {
       flush: false
     });
     psychoJS.experiment.addData('readaloudRecording.clip', thisFilename);
-    // start the asynchronous upload to the server
+    // Upload this passage in the background before the experiment ends.
     readaloudKey.stop();
-    audioUploads.push({
-        filename: `ReadAloud_${Date.now()}.webm`,
-        blob: readaloudRecording.lastClip.data
-    });
+    readaloudRecordingIndex += 1;
+    queueAudioUpload(`ReadAloud_${readaloudRecordingIndex}_${Date.now()}.webm`, readaloudRecording.lastClip.data);
     // the Routine "readaloud_trial" was not non-slip safe, so reset the non-slip timer
     routineTimer.reset();
     
@@ -1959,6 +2094,9 @@ var _thankyouKey_allKeys;
 var uploadFinished;
 var uploadError;
 var uploadPromise;
+var uploadStage;
+var lastThankYouDisplay;
+var uploadExitWarningInstalled;
 var thank_youMaxDuration;
 var thank_youComponents;
 function thank_youRoutineBegin(snapshot) {
@@ -1978,103 +2116,45 @@ function thank_youRoutineBegin(snapshot) {
     thankyouKey.keys = undefined;
     thankyouKey.rt = undefined;
     _thankyouKey_allKeys = [];
-    
-    function makeUploadID() {
-        return Math.random().toString(36).substring(2, 12) + Date.now();
-    }
-    
-    function blobToBase64(blob) {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result.split(",")[1]);
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-        });
-    }
-    
-    async function sendToDataPipe(endpoint, filename, data) {
-        const response = await fetch(
-            `https://pipe.jspsych.org/api/${endpoint}/`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Accept": "*/*"
-                },
-                body: JSON.stringify({
-                    experimentID: "yLKTGFk7c5nU",
-                    filename: filename,
-                    data: data
-                })
-            }
-        );
-    
-        if (!response.ok) {
-            throw new Error(`Upload failed (${response.status}): ${await response.text()}`);
-        }
-    }
+    lastThankYouDisplay = '';
     
     uploadFinished = false;
     uploadError = null;
-    let uploadAttempts = 0;
-    
-    
+    uploadStage = "Finishing audio uploads";
+    installUploadExitWarning();
+
     uploadPromise = (async () => {
-        const uploadID = makeUploadID();
-        const participantID = expInfo["participant"];
-        const maxAttempts = 3;
+        // Audio uploads have already been running in the background during the tasks.
+        // Send the compact JSON data at the same time as any remaining audio uploads.
+        uploadStage = "Uploading response data";
+        const participantID = String(expInfo["participant"]);
+        const dataJSON = JSON.stringify(psychoJS.experiment._trialsData);
+        const jsonUpload = sendToDataPipe(
+            "data",
+            `${participantID}/${uploadSessionID}_data.json`,
+            dataJSON
+        );
 
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-            try {
-                // Upload all audio recordings
-                for (let i = 0; i < audioUploads.length; i++) {
-                    const recording = audioUploads[i];
+        await Promise.all([...pendingAudioUploads, jsonUpload]);
 
-                    console.log("Recording:", recording.filename);
-                    console.log("Blob size:", recording.blob?.size);
-                    console.log("Blob type:", recording.blob?.type);
-
-                    const base64 = await blobToBase64(recording.blob);
-
-                    console.log("Base64 length:", base64?.length);
-
-                    await sendToDataPipe(
-                        "base64",
-                        `${participantID}/${uploadID}_${recording.filename}`,
-                        base64
-                    );
-                }
-
-                // Upload experiment trial data
-                const dataJSON = JSON.stringify(
-                    psychoJS.experiment._trialsData
-                );
-
-                await sendToDataPipe(
-                    "data",
-                    `${participantID}/${uploadID}_data.json`,
-                    dataJSON
-                );
-
-                uploadError = null;
-                console.log("All experiment data uploaded successfully.");
-                break;
-
-            } catch (error) {
-                uploadError = error;
-                uploadAttempts = attempt;
-                console.error(`DataPipe upload attempt ${attempt} failed:`, error);
-
-                if (attempt < maxAttempts) {
-                    await new Promise(resolve => setTimeout(resolve, 2000));
-                }
-            }
+        if (audioUploadErrors.length > 0) {
+            throw new Error(`${audioUploadErrors.length} audio recording upload(s) failed. See the browser console for details.`);
         }
 
+        uploadStage = "complete";
+        console.log("All experiment audio and JSON data uploaded successfully.");
+    })().catch(error => {
+        uploadError = error;
+        uploadStage = "failed";
+        console.error("Final DataPipe upload failed:", error);
+    }).finally(() => {
         uploadFinished = true;
-    })();
+        if (!uploadError) {
+            window.removeEventListener("beforeunload", warnBeforeLeavingDuringUpload);
+            uploadExitWarningInstalled = false;
+        }
+    });
 
-    
     psychoJS.experiment.addData('thank_you.started', globalClock.getTime());
     thank_youMaxDuration = null
     // keep track of which components have finished
@@ -2095,6 +2175,20 @@ function thank_youRoutineEachFrame() {
   return async function () {
     //--- Loop for each frame of Routine 'thank_you' ---
     t = thank_youClock.getTime();
+
+    let thankYouMessage;
+    if (!uploadFinished) {
+      thankYouMessage = `Experiment completed!\n\nUploading your recordings: ${audioUploadCompleted}/${audioUploads.length}.\n\n${uploadStage === "Uploading response data" ? "Sending your response data..." : "Please keep this page open until upload is complete."}`;
+    } else if (uploadError) {
+      thankYouMessage = `Upload could not be completed.\n\nPlease keep this page open and notify the researcher. Your recordings may be incomplete.\n\nPress SPACE to close this page.`;
+    } else {
+      thankYouMessage = `Upload complete!\n\nAll recordings and response data have been received.\n\nThank you for your time and participation.\n\nPress SPACE to close this page.`;
+    }
+    if (thankYouMessage !== lastThankYouDisplay) {
+      thankyouText.setText(thankYouMessage);
+      lastThankYouDisplay = thankYouMessage;
+    }
+
     frameN = frameN + 1;
 
     // Update thank-you text
