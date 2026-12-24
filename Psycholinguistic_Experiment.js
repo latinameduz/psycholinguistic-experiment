@@ -221,23 +221,32 @@ function formatTimer(seconds, roundUp = false) {
 
 // Layout values adapt to the browser's screen shape. The experiment window uses
 // height units, so wrapWidth is calculated from the current screen aspect ratio.
+function getInstructionAspectRatio() {
+  // PsychoJS may report a zero-sized window briefly during startup or resize.
+  // Use a safe fallback instead of allowing NaN/zero canvas dimensions.
+  const size = psychoJS.window && psychoJS.window.size;
+  const width = size && Number(size[0]);
+  const height = size && Number(size[1]);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return 1.6;
+  }
+  return width / height;
+}
+
 function getInstructionWrapWidth() {
-  const size = psychoJS.window.size;
-  const aspectRatio = size[0] / size[1];
-  return Math.max(0.30, Math.min(1.40, aspectRatio - 0.08));
+  const aspectRatio = getInstructionAspectRatio();
+  return Math.max(0.75, Math.min(1.40, aspectRatio - 0.08));
 }
 
 function getInstructionFontHeight() {
-  const size = psychoJS.window.size;
-  const aspectRatio = size[0] / size[1];
+  const aspectRatio = getInstructionAspectRatio();
   if (aspectRatio < 0.70) return 0.030;
   if (aspectRatio < 1.15) return 0.036;
   return 0.043;
 }
 
 function makeInstructionPrompt(name, text) {
-  const size = psychoJS.window.size;
-  const aspectRatio = size[0] / size[1];
+  const aspectRatio = getInstructionAspectRatio();
   return new visual.TextStim({
     win: psychoJS.window,
     name: name,
