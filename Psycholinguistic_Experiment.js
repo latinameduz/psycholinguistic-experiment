@@ -162,7 +162,6 @@ async function updateInfo() {
 
 var welcomeClock;
 var welcomeText;
-var welcomePrompt;
 var welcomeKey;
 var mic_testClock;
 var micTestText;
@@ -170,7 +169,6 @@ var mic_test_recording;
 var micTestTimer;
 var prodrop_instructionsClock;
 var prodropInstructionText;
-var prodropPrompt;
 var prodropInstructionKey;
 var prodrop_trialClock;
 var prodropImage;
@@ -179,7 +177,6 @@ var prodropRecording;
 var prodropTimer;
 var cs_instructionsClock;
 var csInstructionText;
-var csPrompt;
 var csInstructionKey;
 var cs_order_setupClock;
 var group;
@@ -199,7 +196,6 @@ var csAnswerKey;
 var csTimer;
 var readaloud_instructionsClock;
 var readaloudInstructionText;
-var readaloudPrompt;
 var readaloudInstructionKey;
 var readaloud_trialClock;
 var readaloudText;
@@ -217,48 +213,6 @@ function formatTimer(seconds, roundUp = false) {
   const minutes = Math.floor(safeSeconds / 60);
   const remainingSeconds = safeSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
-}
-
-// Layout values adapt to the browser's screen shape. The experiment window uses
-// height units, so wrapWidth is calculated from the current screen aspect ratio.
-function getInstructionAspectRatio() {
-  // PsychoJS may report a zero-sized window briefly during startup or resize.
-  // Use a safe fallback instead of allowing NaN/zero canvas dimensions.
-  const size = psychoJS.window && psychoJS.window.size;
-  const width = size && Number(size[0]);
-  const height = size && Number(size[1]);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return 1.6;
-  }
-  return width / height;
-}
-
-function getInstructionWrapWidth() {
-  const aspectRatio = getInstructionAspectRatio();
-  return Math.max(0.75, Math.min(1.40, aspectRatio - 0.08));
-}
-
-function getInstructionFontHeight() {
-  const aspectRatio = getInstructionAspectRatio();
-  if (aspectRatio < 0.70) return 0.030;
-  if (aspectRatio < 1.15) return 0.036;
-  return 0.043;
-}
-
-function makeInstructionPrompt(name, text) {
-  const aspectRatio = getInstructionAspectRatio();
-  return new visual.TextStim({
-    win: psychoJS.window,
-    name: name,
-    text: text,
-    font: 'Arial',
-    units: undefined,
-    pos: [0, -0.405],
-    height: aspectRatio < 0.70 ? 0.029 : 0.033,
-    wrapWidth: getInstructionWrapWidth(),
-    color: new util.Color('white'),
-    depth: -2.0
-  });
 }
 
 const DATAPIPE_EXPERIMENT_ID = "yLKTGFk7c5nU";
@@ -360,16 +314,14 @@ async function experimentInit() {
   welcomeText = new visual.TextStim({
     win: psychoJS.window,
     name: 'welcomeText',
-    text: 'Welcome to the Study!\n\nYou will complete three English speaking and reading activities.\n\nYour responses will be audio-recorded. Please participate in a quiet environment and follow each task’s instructions.',
+    text: "Welcome to the Study!\n\nThank you for participating.\n\nThis study has three English\nspeaking and reading activities.\n\nYour responses will be recorded.\nPlease find a quiet place.\n\nFollow each task's instructions.\n\nPress SPACE to continue.",
     font: 'Arial',
-    units: undefined, 
-    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
+    units: 'height', 
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
   });
-  
-  welcomePrompt = makeInstructionPrompt('welcomePrompt', 'Press SPACE to continue');
   
   welcomeKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
@@ -378,10 +330,10 @@ async function experimentInit() {
   micTestText = new visual.TextStim({
     win: psychoJS.window,
     name: 'micTestText',
-    text: 'Microphone Test\n\nPlease speak for a few seconds to check that your microphone is working properly.',
+    text: "Microphone Test\n\nSpeak for a few seconds so we\ncan check your microphone.\n\nThe test lasts 10 seconds.",
     font: 'Arial',
-    units: undefined, 
-    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
+    units: 'height', 
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -398,6 +350,7 @@ async function experimentInit() {
     name: 'micTestTimer',
     text: '00:10',
     font: 'Arial',
+    units: 'height',
     pos: [0.78, 0.45],
     height: 0.04,
     color: new util.Color('white'),
@@ -408,16 +361,14 @@ async function experimentInit() {
   prodropInstructionText = new visual.TextStim({
     win: psychoJS.window,
     name: 'prodropInstructionText',
-    text: 'Task 1: Picture Description\n\nDescribe what is happening in the picture in English. Speak continuously and give as much detail as possible.\n\nTime limit: 2 minutes.',
+    text: "Task 1: Picture Description\n\nDescribe the picture in English.\nSpeak continuously and provide as\nmuch detail as possible.\n\nTime limit: 2 minutes.\n\nPress SPACE to begin.",
     font: 'Arial',
-    units: undefined, 
-    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
+    units: 'height', 
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
   });
-  
-  prodropPrompt = makeInstructionPrompt('prodropPrompt', 'Press SPACE to begin');
   
   prodropInstructionKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
@@ -441,7 +392,7 @@ async function experimentInit() {
     name: 'prodropQuestion',
     text: '',
     font: 'Arial',
-    units: undefined, 
+    units: 'height', 
     pos: [0, (- 0.4)], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
@@ -459,6 +410,7 @@ async function experimentInit() {
     name: 'prodropTimer',
     text: '02:00',
     font: 'Arial',
+    units: 'height',
     pos: [0.78, 0.45],
     height: 0.04,
     color: new util.Color('white'),
@@ -469,16 +421,14 @@ async function experimentInit() {
   csInstructionText = new visual.TextStim({
     win: psychoJS.window,
     name: 'csInstructionText',
-    text: 'Task 2: Speaking Questions\n\nAnswer all three questions. Respond naturally and express your ideas clearly. Each answer will be recorded separately.',
+    text: "Task 2: Speaking Questions\n\nAnswer all three questions. Respond\nnaturally and express your ideas.\nEach answer is recorded separately.\n\nPress SPACE to begin.",
     font: 'Arial',
-    units: undefined, 
-    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
+    units: 'height', 
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
   });
-  
-  csPrompt = makeInstructionPrompt('csPrompt', 'Press SPACE to begin');
   
   csInstructionKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
@@ -507,7 +457,7 @@ async function experimentInit() {
     name: 'csQuestion',
     text: '',
     font: 'Arial',
-    units: undefined, 
+    units: 'height', 
     pos: [0, 0], draggable: false, height: 0.05,  wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
@@ -526,6 +476,7 @@ async function experimentInit() {
     name: 'csTimer',
     text: '00:00',
     font: 'Arial',
+    units: 'height',
     pos: [0.78, 0.45],
     height: 0.04,
     color: new util.Color('white'),
@@ -537,16 +488,14 @@ async function experimentInit() {
   readaloudInstructionText = new visual.TextStim({
     win: psychoJS.window,
     name: 'readaloudInstructionText',
-    text: 'Task 3: Read-Aloud\n\nRead both texts aloud, one after another, at a natural pace. Read every word in the order shown. Your reading will be recorded.',
+    text: "Task 3: Read-Aloud\n\nRead both texts aloud, one after\nanother, at a natural pace.\nRead every word in order.\n\nYour reading will be recorded.\n\nPress SPACE to begin.",
     font: 'Arial',
-    units: undefined, 
-    pos: [0, 0.06], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
+    units: 'height', 
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
   });
-  
-  readaloudPrompt = makeInstructionPrompt('readaloudPrompt', 'Press SPACE to begin');
   
   readaloudInstructionKey = new core.Keyboard({psychoJS: psychoJS, clock: new util.Clock(), waitForStart: true});
   
@@ -557,7 +506,7 @@ async function experimentInit() {
     name: 'readaloudText',
     text: '',
     font: 'Arial',
-    units: undefined, 
+    units: 'height', 
     pos: [0, 0], draggable: false, height: 0.025,  wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
@@ -576,6 +525,7 @@ async function experimentInit() {
     name: 'readaloudTimer',
     text: '00:00',
     font: 'Arial',
+    units: 'height',
     pos: [0.78, 0.45],
     height: 0.04,
     color: new util.Color('white'),
@@ -589,8 +539,8 @@ async function experimentInit() {
     name: 'thankyouText',
     text: 'Experiment completed.\n\nUploading your responses...\n\nPlease keep this page open until the upload is complete.',
     font: 'Arial',
-    units: undefined, 
-    pos: [0, 0], draggable: false, height: getInstructionFontHeight(), wrapWidth: getInstructionWrapWidth(), ori: 0.0,
+    units: 'height', 
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -641,7 +591,6 @@ function welcomeRoutineBegin(snapshot) {
     for (const thisComponent of welcomeComponents)
       if ('status' in thisComponent)
         thisComponent.status = PsychoJS.Status.NOT_STARTED;
-    welcomePrompt.setAutoDraw(true);
     return Scheduler.Event.NEXT;
   }
 }
@@ -728,7 +677,6 @@ function welcomeRoutineEachFrame() {
 
 function welcomeRoutineEnd(snapshot) {
   return async function () {
-    welcomePrompt.setAutoDraw(false);
     //--- Ending Routine 'welcome' ---
     for (const thisComponent of welcomeComponents) {
       if (typeof thisComponent.setAutoDraw === 'function') {
@@ -929,7 +877,6 @@ function prodrop_instructionsRoutineBegin(snapshot) {
     for (const thisComponent of prodrop_instructionsComponents)
       if ('status' in thisComponent)
         thisComponent.status = PsychoJS.Status.NOT_STARTED;
-    prodropPrompt.setAutoDraw(true);
     return Scheduler.Event.NEXT;
   }
 }
@@ -1016,7 +963,6 @@ function prodrop_instructionsRoutineEachFrame() {
 
 function prodrop_instructionsRoutineEnd(snapshot) {
   return async function () {
-    prodropPrompt.setAutoDraw(false);
     //--- Ending Routine 'prodrop_instructions' ---
     for (const thisComponent of prodrop_instructionsComponents) {
       if (typeof thisComponent.setAutoDraw === 'function') {
@@ -1437,7 +1383,6 @@ function cs_instructionsRoutineBegin(snapshot) {
     for (const thisComponent of cs_instructionsComponents)
       if ('status' in thisComponent)
         thisComponent.status = PsychoJS.Status.NOT_STARTED;
-    csPrompt.setAutoDraw(true);
     return Scheduler.Event.NEXT;
   }
 }
@@ -1524,7 +1469,6 @@ function cs_instructionsRoutineEachFrame() {
 
 function cs_instructionsRoutineEnd(snapshot) {
   return async function () {
-    csPrompt.setAutoDraw(false);
     //--- Ending Routine 'cs_instructions' ---
     for (const thisComponent of cs_instructionsComponents) {
       if (typeof thisComponent.setAutoDraw === 'function') {
@@ -1826,7 +1770,6 @@ function readaloud_instructionsRoutineBegin(snapshot) {
     for (const thisComponent of readaloud_instructionsComponents)
       if ('status' in thisComponent)
         thisComponent.status = PsychoJS.Status.NOT_STARTED;
-    readaloudPrompt.setAutoDraw(true);
     return Scheduler.Event.NEXT;
   }
 }
@@ -1913,7 +1856,6 @@ function readaloud_instructionsRoutineEachFrame() {
 
 function readaloud_instructionsRoutineEnd(snapshot) {
   return async function () {
-    readaloudPrompt.setAutoDraw(false);
     //--- Ending Routine 'readaloud_instructions' ---
     for (const thisComponent of readaloud_instructionsComponents) {
       if (typeof thisComponent.setAutoDraw === 'function') {
@@ -2187,11 +2129,11 @@ function thank_youRoutineEachFrame() {
 
     let thankYouMessage;
     if (!uploadFinished) {
-      thankYouMessage = `Experiment completed!\n\nUploading your recordings: ${audioUploadCompleted}/${audioUploads.length}.\n\n${uploadStage === "Uploading response data" ? "Sending your response data..." : "Please keep this page open until upload is complete."}`;
+      thankYouMessage = `Experiment completed!\n\nUploading recordings: ${audioUploadCompleted}/${audioUploads.length}.\n\nPlease keep this page open.\n\n${uploadStage === "Uploading response data" ? "Sending response data..." : "Uploads are in progress."}`;
     } else if (uploadError) {
-      thankYouMessage = `Upload could not be completed.\n\nPlease keep this page open and notify the researcher. Your recordings may be incomplete.\n\nPress SPACE to close this page.`;
+      thankYouMessage = `Upload could not be completed.\n\nKeep this page open and notify\nthe researcher. Some data may be missing.\n\nPress SPACE to close.`;
     } else {
-      thankYouMessage = `Upload complete!\n\nAll recordings and response data have been received.\n\nThank you for your time and participation.\n\nPress SPACE to close this page.`;
+      thankYouMessage = `Upload complete!\n\nAll recordings and response data\nhave been received.\n\nThank you for participating.\n\nPress SPACE to close.`;
     }
     if (thankYouMessage !== lastThankYouDisplay) {
       thankyouText.setText(thankYouMessage);
