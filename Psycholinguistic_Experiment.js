@@ -215,8 +215,8 @@ function formatTimer(seconds, roundUp = false) {
   return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
 }
 
-// Keep timer text inside the visible canvas on phones and tablets.
-// PsychoJS 'height' units use half the screen's aspect ratio as the horizontal edge.
+// Calculate timer placement in PsychoJS height units.
+// This helper is called only when a timed routine begins, never every frame.
 function getResponsiveTimerPosition() {
   const size = psychoJS.window && psychoJS.window.size;
   const width = size && Number(size[0]);
@@ -225,8 +225,8 @@ function getResponsiveTimerPosition() {
     ? width / height
     : 16 / 9;
   const halfScreenWidth = aspectRatio / 2;
-  const edgeClearance = 0.13; // timer width plus a small visual margin
-  const x = Math.max(0.02, Math.min(0.78, halfScreenWidth - edgeClearance));
+  const timerHalfWidthAndMargin = 0.15;
+  const x = Math.max(0.02, Math.min(0.78, halfScreenWidth - timerHalfWidthAndMargin));
   return [x, 0.45];
 }
 
@@ -366,7 +366,7 @@ async function experimentInit() {
     text: '00:10',
     font: 'Arial',
     units: 'height',
-    pos: getResponsiveTimerPosition(),
+    pos: [0.78, 0.45],
     height: 0.04,
     color: new util.Color('white'),
     depth: -10
@@ -426,7 +426,7 @@ async function experimentInit() {
     text: '02:00',
     font: 'Arial',
     units: 'height',
-    pos: getResponsiveTimerPosition(),
+    pos: [0.78, 0.45],
     height: 0.04,
     color: new util.Color('white'),
     depth: -10
@@ -492,7 +492,7 @@ async function experimentInit() {
     text: '00:00',
     font: 'Arial',
     units: 'height',
-    pos: getResponsiveTimerPosition(),
+    pos: [0.78, 0.45],
     height: 0.04,
     color: new util.Color('white'),
     depth: -10
@@ -541,7 +541,7 @@ async function experimentInit() {
     text: '00:00',
     font: 'Arial',
     units: 'height',
-    pos: getResponsiveTimerPosition(),
+    pos: [0.78, 0.45],
     height: 0.04,
     color: new util.Color('white'),
     depth: -10
@@ -754,7 +754,6 @@ function mic_testRoutineEachFrame() {
     //--- Loop for each frame of Routine 'mic_test' ---
     // get current time
     t = mic_testClock.getTime();
-    micTestTimer.setPos(getResponsiveTimerPosition());
     micTestTimer.setText(formatTimer(10 - t, true));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
@@ -1233,7 +1232,6 @@ function prodrop_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'prodrop_trial' ---
     // get current time
     t = prodrop_trialClock.getTime();
-    prodropTimer.setPos(getResponsiveTimerPosition());
     prodropTimer.setText(formatTimer(120 - t, true));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
@@ -1641,7 +1639,6 @@ function cs_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'cs_trial' ---
     // get current time
     t = cs_trialClock.getTime();
-    csTimer.setPos(getResponsiveTimerPosition());
     csTimer.setText(formatTimer(t));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
@@ -1944,7 +1941,6 @@ function readaloud_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'readaloud_trial' ---
     // get current time
     t = readaloud_trialClock.getTime();
-    readaloudTimer.setPos(getResponsiveTimerPosition());
     readaloudTimer.setText(formatTimer(t));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
