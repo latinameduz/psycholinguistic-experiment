@@ -215,6 +215,21 @@ function formatTimer(seconds, roundUp = false) {
   return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
 }
 
+// Keep timer text inside the visible canvas on phones and tablets.
+// PsychoJS 'height' units use half the screen's aspect ratio as the horizontal edge.
+function getResponsiveTimerPosition() {
+  const size = psychoJS.window && psychoJS.window.size;
+  const width = size && Number(size[0]);
+  const height = size && Number(size[1]);
+  const aspectRatio = (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)
+    ? width / height
+    : 16 / 9;
+  const halfScreenWidth = aspectRatio / 2;
+  const edgeClearance = 0.13; // timer width plus a small visual margin
+  const x = Math.max(0.02, Math.min(0.78, halfScreenWidth - edgeClearance));
+  return [x, 0.45];
+}
+
 const DATAPIPE_EXPERIMENT_ID = "yLKTGFk7c5nU";
 
 function makeUploadID() {
@@ -351,7 +366,7 @@ async function experimentInit() {
     text: '00:10',
     font: 'Arial',
     units: 'height',
-    pos: [0.78, 0.45],
+    pos: getResponsiveTimerPosition(),
     height: 0.04,
     color: new util.Color('white'),
     depth: -10
@@ -411,7 +426,7 @@ async function experimentInit() {
     text: '02:00',
     font: 'Arial',
     units: 'height',
-    pos: [0.78, 0.45],
+    pos: getResponsiveTimerPosition(),
     height: 0.04,
     color: new util.Color('white'),
     depth: -10
@@ -477,7 +492,7 @@ async function experimentInit() {
     text: '00:00',
     font: 'Arial',
     units: 'height',
-    pos: [0.78, 0.45],
+    pos: getResponsiveTimerPosition(),
     height: 0.04,
     color: new util.Color('white'),
     depth: -10
@@ -526,7 +541,7 @@ async function experimentInit() {
     text: '00:00',
     font: 'Arial',
     units: 'height',
-    pos: [0.78, 0.45],
+    pos: getResponsiveTimerPosition(),
     height: 0.04,
     color: new util.Color('white'),
     depth: -10
@@ -711,6 +726,7 @@ function mic_testRoutineBegin(snapshot) {
     // keep track of whether this Routine was forcibly ended
     routineForceEnded = false;
     mic_testClock.reset(routineTimer.getTime());
+    micTestTimer.setPos(getResponsiveTimerPosition());
     micTestTimer.setText('00:10');
     micTestTimer.setAutoDraw(true);
     routineTimer.add(10.000000);
@@ -738,6 +754,7 @@ function mic_testRoutineEachFrame() {
     //--- Loop for each frame of Routine 'mic_test' ---
     // get current time
     t = mic_testClock.getTime();
+    micTestTimer.setPos(getResponsiveTimerPosition());
     micTestTimer.setText(formatTimer(10 - t, true));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
@@ -1186,6 +1203,7 @@ function prodrop_trialRoutineBegin(snapshot) {
     // keep track of whether this Routine was forcibly ended
     routineForceEnded = false;
     prodrop_trialClock.reset(routineTimer.getTime());
+    prodropTimer.setPos(getResponsiveTimerPosition());
     prodropTimer.setText('02:00');
     prodropTimer.setAutoDraw(true);
     routineTimer.add(120.000000);
@@ -1215,6 +1233,7 @@ function prodrop_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'prodrop_trial' ---
     // get current time
     t = prodrop_trialClock.getTime();
+    prodropTimer.setPos(getResponsiveTimerPosition());
     prodropTimer.setText(formatTimer(120 - t, true));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
@@ -1590,6 +1609,7 @@ function cs_trialRoutineBegin(snapshot) {
     // keep track of whether this Routine was forcibly ended
     routineForceEnded = false;
     cs_trialClock.reset();
+    csTimer.setPos(getResponsiveTimerPosition());
     csTimer.setText('00:00');
     csTimer.setAutoDraw(true);
     routineTimer.reset();
@@ -1621,6 +1641,7 @@ function cs_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'cs_trial' ---
     // get current time
     t = cs_trialClock.getTime();
+    csTimer.setPos(getResponsiveTimerPosition());
     csTimer.setText(formatTimer(t));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
@@ -1891,6 +1912,7 @@ function readaloud_trialRoutineBegin(snapshot) {
     // keep track of whether this Routine was forcibly ended
     routineForceEnded = false;
     readaloud_trialClock.reset();
+    readaloudTimer.setPos(getResponsiveTimerPosition());
     readaloudTimer.setText('00:00');
     readaloudTimer.setAutoDraw(true);
     routineTimer.reset();
@@ -1922,6 +1944,7 @@ function readaloud_trialRoutineEachFrame() {
     //--- Loop for each frame of Routine 'readaloud_trial' ---
     // get current time
     t = readaloud_trialClock.getTime();
+    readaloudTimer.setPos(getResponsiveTimerPosition());
     readaloudTimer.setText(formatTimer(t));
     frameN = frameN + 1;// number of completed frames (so 0 is the first frame)
     // update/draw components on each frame
