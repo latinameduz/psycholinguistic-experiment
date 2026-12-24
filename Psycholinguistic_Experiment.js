@@ -35,6 +35,10 @@ psychoJS.openWindow({
   backgroundImage: '',
   backgroundFit: 'none',
 });
+
+// Replace PsychoJS's refresh-heavy resize listener with a safe renderer-only handler.
+installSafePsychoJSResizeHandler();
+
 // schedule the experiment:
 psychoJS.schedule(psychoJS.gui.DlgFromDict({
   dictionary: expInfo,
@@ -221,13 +225,87 @@ function getResponsiveTimerPosition() {
   const size = psychoJS.window && psychoJS.window.size;
   const width = size && Number(size[0]);
   const height = size && Number(size[1]);
-  const aspectRatio = (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)
-    ? width / height
-    : 16 / 9;
-  const halfScreenWidth = aspectRatio / 2;
+  const validSize = Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+  const minDimension = validSize ? Math.min(width, height) : 1;
+  // In PsychoJS "height" units, 1 unit is based on the smaller screen dimension.
+  const halfScreenWidth = validSize ? width / (2 * minDimension) : 0.8;
   const timerHalfWidthAndMargin = 0.15;
-  const x = Math.max(0.02, Math.min(0.78, halfScreenWidth - timerHalfWidthAndMargin));
+  const x = Math.max(0.10, Math.min(0.78, halfScreenWidth - timerHalfWidthAndMargin));
   return [x, 0.45];
+}
+
+// Safe PsychoJS resize handling:
+// Resize and recenter the renderer, but do NOT call PsychoJS _fullRefresh().
+// In PsychoJS 2026.2.5, _fullRefresh() rebuilds every visible TextStim and can
+// trigger TextMetrics2 / OffscreenCanvas errors in some browser viewports.
+function installSafePsychoJSResizeHandler() {
+  const pjsWindow = psychoJS.window;
+  if (!pjsWindow || !pjsWindow._renderer || !pjsWindow._rootContainer ||
+      typeof pjsWindow._resizeCallback !== "function" ||
+      pjsWindow._safeResizeHandlerInstalled) {
+    return;
+  }
+
+  const originalResizeCallback = pjsWindow._resizeCallback;
+  window.removeEventListener("resize", originalResizeCallback);
+  window.removeEventListener("orientationchange", originalResizeCallback);
+
+  const initialMinSize = Math.max(
+    1,
+    Math.min(Number(pjsWindow.size[0]) || 1, Number(pjsWindow.size[1]) || 1)
+  );
+  let resizeScheduled = false;
+
+  const safeResizeCallback = () => {
+    if (resizeScheduled) return;
+    resizeScheduled = true;
+
+    window.requestAnimationFrame(() => {
+      resizeScheduled = false;
+
+      const width = Number(window.innerWidth);
+      const height = Number(window.innerHeight);
+      if (!Number.isFinite(width) || !Number.isFinite(height) ||
+          width <= 0 || height <= 0) {
+        return;
+      }
+
+      const minSize = Math.min(width, height);
+      const scale = minSize / initialMinSize;
+
+      // Update PsychoJS's logical viewport and the PIXI renderer.
+      pjsWindow._size[0] = width;
+      pjsWindow._size[1] = height;
+      pjsWindow._renderer.view.style.width = `${width}px`;
+      pjsWindow._renderer.view.style.height = `${height}px`;
+      pjsWindow._renderer.view.style.left = "0px";
+      pjsWindow._renderer.view.style.top = "0px";
+      pjsWindow._renderer.resize(width, height);
+
+      // Recenter the root container without forcing TextStim.refresh().
+      pjsWindow._rootContainer.position.x = width / 2;
+      pjsWindow._rootContainer.position.y = height / 2;
+      pjsWindow._rootContainer.scale.y = -1;
+      pjsWindow._backgroundSprite.width = width;
+      pjsWindow._backgroundSprite.height = height;
+
+      // All experiment stimuli use height-based units, so scale them uniformly
+      // from the original viewport dimensions.
+      pjsWindow._stimsContainer.scale.set(scale, scale);
+
+      // Keep any visible timer within the resized viewport.
+      const timerPosition = getResponsiveTimerPosition();
+      [micTestTimer, prodropTimer, csTimer, readaloudTimer].forEach(timer => {
+        if (timer && timer._autoDraw) timer.setPos(timerPosition);
+      });
+    });
+  };
+
+  pjsWindow._resizeCallback = safeResizeCallback;
+  pjsWindow._safeResizeHandlerInstalled = true;
+  window.addEventListener("resize", safeResizeCallback);
+  window.addEventListener("orientationchange", safeResizeCallback);
+  console.info("Installed safe PsychoJS renderer resize handler (without TextStim full refresh).");
 }
 
 const DATAPIPE_EXPERIMENT_ID = "yLKTGFk7c5nU";
@@ -332,7 +410,7 @@ async function experimentInit() {
     text: "Welcome to the Study!\n\nThank you for participating.\n\nThis study has three English\nspeaking and reading activities.\n\nYour responses will be recorded.\nPlease find a quiet place.\n\nFollow each task's instructions.\n\nPress SPACE to continue.",
     font: 'Arial',
     units: 'height', 
-    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: 0.9, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -348,7 +426,7 @@ async function experimentInit() {
     text: "Microphone Test\n\nSpeak for a few seconds so we\ncan check your microphone.\n\nThe test lasts 10 seconds.",
     font: 'Arial',
     units: 'height', 
-    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: 0.9, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -379,7 +457,7 @@ async function experimentInit() {
     text: "Task 1: Picture Description\n\nDescribe the picture in English.\nSpeak continuously and provide as\nmuch detail as possible.\n\nTime limit: 2 minutes.\n\nPress SPACE to begin.",
     font: 'Arial',
     units: 'height', 
-    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: 0.9, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -439,7 +517,7 @@ async function experimentInit() {
     text: "Task 2: Speaking Questions\n\nAnswer all three questions. Respond\nnaturally and express your ideas.\nEach answer is recorded separately.\n\nPress SPACE to begin.",
     font: 'Arial',
     units: 'height', 
-    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: 0.9, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -506,7 +584,7 @@ async function experimentInit() {
     text: "Task 3: Read-Aloud\n\nRead both texts aloud, one after\nanother, at a natural pace.\nRead every word in order.\n\nYour reading will be recorded.\n\nPress SPACE to begin.",
     font: 'Arial',
     units: 'height', 
-    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: 0.9, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
@@ -555,7 +633,7 @@ async function experimentInit() {
     text: 'Experiment completed.\n\nUploading your responses...\n\nPlease keep this page open until the upload is complete.',
     font: 'Arial',
     units: 'height', 
-    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: undefined, ori: 0.0,
+    pos: [0, 0], draggable: false, height: 0.05, wrapWidth: 0.9, ori: 0.0,
     languageStyle: 'LTR',
     color: new util.Color('white'),  opacity: undefined,
     depth: 0.0 
